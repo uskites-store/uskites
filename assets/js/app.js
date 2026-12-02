@@ -6,6 +6,7 @@
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
 
   var TZ = "Asia/Karachi";
+  var motionOK = !(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   var yy = String(C.basantYear).slice(-2);
   var catById = {};
   C.categories.forEach(function (c) { catById[c.id] = c; });
@@ -72,7 +73,12 @@
       var s = Math.floor(diff / 1000);
       var parts = { d: Math.floor(s / 86400), h: Math.floor(s % 86400 / 3600), m: Math.floor(s % 3600 / 60), s: s % 60 };
       Object.keys(parts).forEach(function (k) {
-        box.querySelector('[data-cd="' + k + '"]').textContent = k === "d" ? parts[k] : String(parts[k]).padStart(2, "0");
+        var el = box.querySelector('[data-cd="' + k + '"]');
+        var v = k === "d" ? String(parts[k]) : String(parts[k]).padStart(2, "0");
+        if (el.textContent !== v) {
+          el.textContent = v;
+          el.classList.remove("tick"); void el.offsetWidth; el.classList.add("tick");
+        }
       });
       setTimeout(tick, 1000);
     }
@@ -152,17 +158,21 @@
     return '<article class="card" data-cat="' + p.category + '" id="p-' + p.id + '">' +
       '<div class="card-media" data-side="front">' +
         (p.badge ? '<span class="badge">' + esc(p.badge) + "</span>" : "") +
-        '<button class="flip-hit" type="button" aria-label="Flip to see back of ' + esc(p.name) + '">' +
-          '<span class="flip-inner">' +
-            '<img class="face front" src="' + p.images.front + '" alt="' + esc(p.name) + ' kite, front side" width="400" height="440" loading="lazy">' +
-            '<img class="face back" src="' + p.images.back + '" alt="' + esc(p.name) + ' kite, back side with frame" width="400" height="440" loading="lazy">' +
-          "</span>" +
-        "</button>" +
-        '<div class="side-toggle" role="group" aria-label="Kite side">' +
-          '<button type="button" data-side-btn="front" aria-pressed="true">Front</button>' +
-          '<button type="button" data-side-btn="back" aria-pressed="false">Back</button>' +
-        "</div>" +
-        '<span class="flip-hint"><svg class="ico" aria-hidden="true"><use href="#i-flip"/></svg> Tap to flip</span>' +
+        (p.images.back
+          ? '<button class="flip-hit" type="button" aria-label="Show another photo of ' + esc(p.name) + '">' +
+              '<span class="flip-inner">' +
+                '<img class="face front" src="' + p.images.front + '" alt="' + esc(p.name) + ' kite" width="720" height="792" loading="lazy" decoding="async">' +
+                '<img class="face back" src="' + p.images.back + '" alt="' + esc(p.name) + ' kite, another view" width="720" height="792" loading="lazy" decoding="async">' +
+              "</span>" +
+            "</button>" +
+            '<div class="side-toggle" role="group" aria-label="Kite photo">' +
+              '<button type="button" data-side-btn="front" aria-pressed="true">Photo 1</button>' +
+              '<button type="button" data-side-btn="back" aria-pressed="false">Photo 2</button>' +
+            "</div>" +
+            '<span class="flip-hint"><svg class="ico" aria-hidden="true"><use href="#i-flip"/></svg> Tap to flip</span>'
+          : '<span class="flip-inner">' +
+              '<img class="face front" src="' + p.images.front + '" alt="' + esc(p.name) + ' kite" width="720" height="792" loading="lazy" decoding="async">' +
+            "</span>") +
       "</div>" +
       '<div class="card-body">' +
         '<p class="card-cat">' + esc(cat.short) + " · Govt Approved</p>" +
@@ -212,7 +222,8 @@
         $$("[data-side-btn]", media).forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-side-btn") === side)); });
       };
 
-      $(".flip-hit", card).addEventListener("click", function () {
+      var flipHit = $(".flip-hit", card);
+      if (flipHit) flipHit.addEventListener("click", function () {
         setSide(media.getAttribute("data-side") === "front" ? "back" : "front");
       });
       $$("[data-side-btn]", card).forEach(function (b) {
@@ -224,7 +235,14 @@
       input.addEventListener("input", updateHref);
       input.addEventListener("blur", function () { input.value = qty(); updateHref(); });
       orderBtn.addEventListener("click", function () { updateHref(); track("order_" + p.id, qty()); });
-      $("[data-add]", card).addEventListener("click", function () { addToOrder(p.id, qty()); });
+      var addBtn = $("[data-add]", card);
+      addBtn.addEventListener("click", function () {
+        addToOrder(p.id, qty());
+        addBtn.classList.add("added");
+        addBtn.textContent = "\u2713 Added to order";
+        clearTimeout(addBtn._t);
+        addBtn._t = setTimeout(function () { addBtn.classList.remove("added"); addBtn.textContent = "+ Add to order list"; }, 1400);
+      });
       updateHref();
     });
 
@@ -239,7 +257,12 @@
 
   function setFilter(id) {
     $$("#tabs [data-filter]").forEach(function (b) { b.setAttribute("aria-selected", String(b.getAttribute("data-filter") === id)); });
-    $$(".card").forEach(function (c) { c.hidden = id !== "all" && c.getAttribute("data-cat") !== id; });
+    var i = 0;
+    $$(".card").forEach(function (c) {
+      c.hidden = id !== "all" && c.getAttribute("data-cat") !== id;
+      c.classList.remove("pop", "reveal", "in");
+      if (!c.hidden && motionOK) { void c.offsetWidth; c.style.animationDelay = Math.min(i++, 8) * 40 + "ms"; c.classList.add("pop"); }
+    });
   }
 
   /* ---------- 5. Order list (multi-item) ---------- */
@@ -267,7 +290,11 @@
     var count = order.reduce(function (s, it) { return s + it.qty; }, 0);
     bar.hidden = order.length === 0;
     document.body.classList.toggle("has-order", order.length > 0);
-    $("#order-count").textContent = count;
+    var countEl = $("#order-count");
+    if (countEl.textContent !== String(count)) {
+      countEl.textContent = count;
+      countEl.classList.remove("bump"); void countEl.offsetWidth; countEl.classList.add("bump");
+    }
     $("#order-send-bar").href = waUrl(orderMessage(order, formExtra()));
     $("#drawer-items").innerHTML = order.length ? order.map(function (it) {
       var p = productById[it.id];
@@ -399,7 +426,7 @@
         "@id": url + "#store",
         name: C.brandName,
         url: url,
-        image: url + "assets/images/kites/t15-chand-front.svg",
+        image: url + "assets/images/kites/hukam.webp",
         telephone: "+" + C.whatsappNumber,
         address: { "@type": "PostalAddress", streetAddress: C.pickupAddress, addressLocality: C.city, addressCountry: "PK" },
         areaServed: C.city,
@@ -455,6 +482,78 @@
   $$("[data-bind]").forEach(function (el) { el.textContent = binds[el.getAttribute("data-bind")]; });
   $$("[data-bind-href]").forEach(function (el) { el.href = C[el.getAttribute("data-bind-href")]; });
   $$("[data-bind-src]").forEach(function (el) { if (el.getAttribute("data-bind-src") === "licenceImage") el.src = C.licence.image; });
+  /* ---------- 8. Interactions: header, scrollspy, reveal, hero parallax ---------- */
+  function wireInteractions() {
+    var header = $(".site-header");
+    var onScroll = function () { header.classList.toggle("scrolled", window.scrollY > 8); };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    onScroll();
+
+    if (!("IntersectionObserver" in window)) return;
+
+    // Scrollspy: underline the nav link of the section in view
+    var links = $$(".main-nav a[href^='#']");
+    var spy = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) {
+        if (!en.isIntersecting) return;
+        links.forEach(function (a) { a.classList.toggle("active", a.getAttribute("href") === "#" + en.target.id); });
+      });
+    }, { rootMargin: "-45% 0px -50% 0px" });
+    links.forEach(function (a) { var t = $(a.getAttribute("href")); if (t) spy.observe(t); });
+
+    if (!motionOK) return;
+
+    // Click ripple on buttons (one delegated listener, transform/opacity only)
+    document.addEventListener("pointerdown", function (e) {
+      var b = e.target.closest(".btn, .tabs button, .side-toggle button, .qty button");
+      if (!b || b.matches(".hero-cta .btn-wa")) return;
+      var r = b.getBoundingClientRect(), size = Math.max(r.width, r.height) * 2;
+      var dot = document.createElement("span");
+      dot.className = "ripple";
+      dot.style.cssText = "width:" + size + "px;height:" + size + "px;left:" + (e.clientX - r.left - size / 2) + "px;top:" + (e.clientY - r.top - size / 2) + "px";
+      b.appendChild(dot);
+      setTimeout(function () { dot.remove(); }, 600);
+    });
+
+    // Reveal blocks as they scroll into view, staggered within each group
+    var groups = [".section-head", ".product-grid .card", ".steps li", ".fulfil-card", ".why-grid article",
+      ".checklist li", ".faq details", ".trust-grid > div", ".licence-img", ".licence-copy", ".final-inner"];
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) {
+        if (!en.isIntersecting) return;
+        var el = en.target;
+        el.classList.add("in");
+        io.unobserve(el);
+        // drop the reveal transition afterwards so hover effects stay instant
+        setTimeout(function () { el.classList.remove("reveal", "in"); el.style.removeProperty("--d"); }, 900);
+      });
+    }, { rootMargin: "0px 0px -8% 0px" });
+    groups.forEach(function (sel) {
+      $$(sel).forEach(function (el, i) {
+        if (el.getBoundingClientRect().top < window.innerHeight * .9) return; // already on screen
+        el.classList.add("reveal");
+        el.style.setProperty("--d", (i % 4) * 0.08 + "s");
+        io.observe(el);
+      });
+    });
+
+    // Hero kites drift with the pointer (desktop only)
+    var hero = $(".hero"), kites = $$(".kite-float");
+    if (hero && kites.length && window.matchMedia("(hover: hover)").matches) {
+      var depth = [18, 30, 24], raf = 0;
+      hero.addEventListener("pointermove", function (e) {
+        if (raf) return;
+        raf = requestAnimationFrame(function () {
+          raf = 0;
+          var r = hero.getBoundingClientRect();
+          var x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
+          kites.forEach(function (k, i) { k.style.translate = (-x * depth[i % 3]).toFixed(1) + "px " + (-y * depth[i % 3]).toFixed(1) + "px"; });
+        });
+      });
+      hero.addEventListener("pointerleave", function () { kites.forEach(function (k) { k.style.translate = ""; }); });
+    }
+  }
+
   renderDates();
   startCountdown();
   wireGeneralLinks();
@@ -464,5 +563,6 @@
   wireOrder();
   renderOrder();
   injectSchema();
+  wireInteractions();
   document.documentElement.classList.remove("js-pending");
 })();
