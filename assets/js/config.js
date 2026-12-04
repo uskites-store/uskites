@@ -21,7 +21,7 @@ window.SITE_CONFIG = {
   slogan: "Fly Higher, Stronger!",
   logo: "assets/images/logo.svg",   // replace with the original logo file if you have it
   city: "Lahore",
-  siteUrl: "https://uskites.pk",   // used for canonical / Open Graph / schema
+  siteUrl: "https://uskites.store", // live domain (must match CNAME); used for canonical / Open Graph / schema / sitemap
   // WhatsApp number in international format, digits only (no +, no spaces).
   whatsappNumber: "923298750100",   // 0329 8750100
   whatsappDisplay: "0329 8750100",
@@ -63,9 +63,14 @@ window.SITE_CONFIG = {
    * images.front: main photo. images.back: optional 2nd photo (tap to flip).
    * ----------------------------------------------------------------- */
   currency: "Rs",
+  // singular / material / about are used on the product pages (kites/<id>/) for SEO copy.
   categories: [
-    { id: "tawa15", label: "1.5 Tawa Kites", short: "1.5 Tawa" },
-    { id: "dor",    label: "Dor & Pinna",     short: "Dor Pinna" },
+    { id: "tawa15", label: "1.5 Tawa Kites", short: "1.5 Tawa", singular: "1.5 Tawa Kite",
+      material: "Kite paper and bamboo (govt approved)",
+      about: "The 1.5 Tawa (dedh tawa patang) is the classic Lahori kite size. It is light, quick and easy to control, which makes it a favourite for pecha and for both beginners and experienced flyers. Every kite is handmade in our Lahore workshop from approved paper and bamboo, balanced and checked before it is packed." },
+    { id: "dor",    label: "Dor & Pinna",     short: "Dor Pinna", singular: "Dor Pinna",
+      material: "Cotton thread only (govt approved, no metal, nylon or glass coating)",
+      about: "Our Dor Pinna uses approved cotton thread only. Metal wire, nylon and chemical or glass-coated string are banned because they cause serious accidents, so flying with approved cotton dor keeps you within the law and keeps motorcyclists, children and neighbours safe." },
   ],
   products: [
     { id: "hukam", category: "tawa15", name: "Hukam",
